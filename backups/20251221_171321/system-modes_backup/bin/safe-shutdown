@@ -1,0 +1,38 @@
+#!/bin/bash
+#
+# safe-shutdown - Performs a safe and clean system power-off
+#
+# This script ensures data is synced to disk and then issues a
+# clean power-off command via systemd.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+
+log "${COLOR_YELLOW}--- WARNING: System Shutdown ---${COLOR_NC}"
+echo -e "${COLOR_RED}This will safely power off the entire system.${COLOR_NC}"
+echo -e "${COLOR_YELLOW}All running applications will be closed. Save your work!${COLOR_NC}"
+echo ""
+
+# Countdown
+for i in {5..1}; do
+    echo -e -n "\r${COLOR_YELLOW}Shutting down in $i seconds... (Press Ctrl+C to abort)${COLOR_NC}"
+    sleep 1
+done
+echo -e "\r${COLOR_RED}Shutting down now...                                   ${COLOR_NC}"
+
+# The command
+# systemctl poweroff already handles syncing and clean shutdown.
+log "Issuing 'systemctl poweroff' command..."
+if ! systemctl poweroff; then
+    log "${COLOR_RED}Error: Failed to initiate shutdown. The system might be in a non-shutdownable state.${COLOR_NC}"
+    exit 1
+fi
+
+# This message might not be seen, but it will be logged.
+log "${COLOR_GREEN}--- System shutdown initiated ---${COLOR_NC}"

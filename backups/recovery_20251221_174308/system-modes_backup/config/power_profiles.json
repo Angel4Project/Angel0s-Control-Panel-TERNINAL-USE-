@@ -1,0 +1,23 @@
+{
+  "full_power": {
+    "description": "🔥 Full Power / Dev Mode",
+    "system76_profile": "performance",
+    "cpu_governor": "performance",
+    "vm_swappiness": "15",
+    "vm_vfs_cache_pressure": "50"
+  },
+  "normal": {
+    "description": "⚙️ Normal Mode",
+    "system76_profile": "balanced",
+    "cpu_governor": "schedutil",
+    "vm_swappiness": "60",
+    "vm_vfs_cache_pressure": "100"
+  },
+  "power_save": {
+    "description": "🌱 Power Save Mode",
+    "system76_profile": "battery",
+    "cpu_governor": "powersave",
+    "vm_swappiness": "100",
+    "vm_vfs_cache_pressure": "150"
+  }
+}

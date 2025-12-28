@@ -1,0 +1,105 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/menu
+#
+# An interactive and DYNAMIC control panel for all system modes.
+# It displays the current state of the system for better context.
+#
+
+# Source the utility library using a robust method to find its real path
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+# This function displays the menu
+show_menu() {
+    clear
+
+    # --- Gather Dynamic Data ---
+    local current_mode
+    current_mode=$(cat "$STATE_FILE" 2>/dev/null || echo "Unknown")
+    local cpu_temp
+    cpu_temp=$(get_cpu_temp)
+    local cpu_load
+    cpu_load=$(get_cpu_load)
+    
+    local color_status="$COLOR_YELLOW"
+    if [ "$current_mode" = "full_power" ]; then
+        color_status="$COLOR_RED"
+    elif [ "$current_mode" = "power_save" ]; then
+        color_status="$COLOR_GREEN"
+    fi
+
+    # --- Display Menu ---
+    echo "============================================================"
+    echo "            💻 Angel0s System Control Panel 💻"
+    echo "============================================================"
+    echo -e "  Current Mode: ${color_status}${current_mode}${COLOR_NC}   |   CPU Temp: ${cpu_temp}°C   |   CPU Load: ${cpu_load}%"
+    echo "------------------------------------------------------------"
+    echo " 1) 🔥 Full Power Mode"
+    echo " 2) ⚙️ Normal Mode"
+    echo " 3) 🌱 Power Save Mode"
+    echo " 4) 🧠 Smart Auto Mode (One-Time Check)"
+    echo "------------------------------------------------------------"
+    echo " 5) 🤖 AI Assistant"
+    echo "------------------------------------------------------------"
+    echo " 8) ☠️ Hard Reset (Reboot)"
+    echo " 9) 🔌 Safe Shutdown (Power Off)"
+    echo " 0) ❌ Kill All User Processes"
+    echo "------------------------------------------------------------"
+    echo " q) Quit / Exit"
+    echo "============================================================"
+}
+
+# --- Main Loop ---
+while true; do
+    show_menu
+    read -p "Enter your choice: " choice
+
+    case "$choice" in
+        1)
+            warn "Activating Full Power Mode..."
+            sudo "$PROJECT_ROOT/bin/full-power"
+            send_notification "System Modes" "🔥 Full Power Mode Activated" "utilities-terminal"
+            read -p "Press Enter to return to the menu..."
+            ;;
+        2)
+            warn "Activating Normal Mode..."
+            sudo "$PROJECT_ROOT/bin/normal-mode"
+            send_notification "System Modes" "⚙️ Normal Mode Activated" "preferences-system"
+            read -p "Press Enter to return to the menu..."
+            ;;
+        3)
+            warn "Activating Power Save Mode..."
+            sudo "$PROJECT_ROOT/bin/power-save"
+            send_notification "System Modes" "🌱 Power Save Mode Activated" "battery"
+            read -p "Press Enter to return to the menu..."
+            ;;
+        4)
+            warn "Running Smart Auto Mode check..."
+            sudo "$PROJECT_ROOT/bin/smart-auto"
+            read -p "Press Enter to return to the menu..."
+            ;;
+        5)
+            warn "Launching AI Assistant..."
+            sudo "$PROJECT_ROOT/bin/ai-assist"
+            read -p "Press Enter to return to the menu..."
+            ;;
+        8)
+            sudo "$PROJECT_ROOT/bin/hard-reset"
+            ;;
+        9)
+            sudo "$PROJECT_ROOT/bin/safe-shutdown"
+            ;;
+        0)
+            sudo "$PROJECT_ROOT/bin/kill-all"
+            ;;
+        q|Q)
+            success "Exiting Control Panel. Goodbye!"
+            exit 0
+            ;;
+        *)
+            warn "Invalid choice. Please try again."
+            read -p "Press Enter to continue..."
+            ;;
+    esac
+done

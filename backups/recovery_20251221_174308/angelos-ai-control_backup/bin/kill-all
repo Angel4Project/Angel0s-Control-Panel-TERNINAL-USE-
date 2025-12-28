@@ -1,0 +1,44 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/kill-all
+#
+# Terminates all user-space processes for the active user, with confirmation.
+# This is an emergency cleanup utility.
+#
+
+# Source the utility library using a robust method to find its real path
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+assert_root
+log "--- Initiating Kill All User Processes ---"
+
+warn "${COLOR_YELLOW}--- WARNING: Emergency Process Cleanup ---${COLOR_NC}"
+echo -e "${COLOR_RED}This will terminate ALL processes for user '$ACTIVE_USER'.${COLOR_NC}"
+echo -e "${COLOR_RED}This includes your desktop environment, applications, and any running tasks.${COLOR_NC}"
+echo -e "${COLOR_RED}Your session will be terminated. Unsaved work will be LOST.${COLOR_NC}"
+echo ""
+
+# Ask for confirmation
+read -r -p "Are you absolutely sure you want to kill all user processes? (y/N) " response
+case "$response" in
+    [yY][eE][sS]|[yY])
+        # Countdown
+        for i in {5..1}; do
+            echo -e -n "\r${COLOR_YELLOW}Proceeding in $i seconds... (Press Ctrl+C to abort)${COLOR_NC}"
+            sleep 1
+        done
+        echo -e "\r${COLOR_RED}Proceeding now...                                        ${COLOR_NC}"
+
+        log "Executing 'loginctl kill-user $ACTIVE_USER'..."
+        if ! loginctl kill-user "$ACTIVE_USER"; then
+            error "Failed to kill user session for '$ACTIVE_USER'. The session may already be closing." 1
+        fi
+        success "User processes for '$ACTIVE_USER' terminated."
+        ;;
+    *)
+        log "Kill all user processes cancelled by user."
+        success "Operation aborted."
+        exit 0
+        ;;
+esac

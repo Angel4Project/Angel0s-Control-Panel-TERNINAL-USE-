@@ -1,0 +1,137 @@
+#!/bin/bash
+#
+# smart-auto - Activates SMART AUTO MODE
+#
+# This script intelligently switches between power modes based on
+# system load and power source.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+assert_command "acpi"
+assert_command "awk"
+
+log "--- Activating SMART AUTO Mode ---"
+tput civis # Hide cursor
+
+# 1. Load configuration
+if [ -f "$AUTO_MODE_CONF" ]; then
+    log "Loading configuration from $AUTO_MODE_CONF"
+    # shellcheck source=../config/auto_mode.conf
+    source "$AUTO_MODE_CONF"
+else
+    log "${COLOR_RED}Error: $AUTO_MODE_CONF not found. Exiting.${COLOR_NC}"
+    exit 1
+fi
+
+# 2. Check for thermal emergency
+CPU_TEMP=$(get_cpu_temp)
+log "CPU Temperature: ${CPU_TEMP}°C"
+if (( CPU_TEMP > THERMAL_HIGH_THRESHOLD )); then
+    log "${COLOR_RED}Thermal Emergency: CPU temperature (${CPU_TEMP}°C) is above threshold (${THERMAL_HIGH_THRESHOLD}°C).${COLOR_NC}"
+    log "${COLOR_YELLOW}Forcing switch to NORMAL mode to cool down.${COLOR_NC}"
+    "$PROJECT_ROOT/bin/normal-mode"
+    exit 0
+fi
+
+# 3. Check power source
+POWER_SOURCE=$(acpi -a | cut -d' ' -f3 | cut -d- -f1)
+log "Power source detected: $POWER_SOURCE"
+
+# 4. Get CPU Load
+# This function reads /proc/stat over a 1-second interval to get a reliable CPU usage percentage.
+get_cpu_load() {
+    log "Measuring CPU load..."
+    local stat1
+    stat1=$(< /proc/stat)
+    sleep 1
+    local stat2
+    stat2=$(< /proc/stat)
+
+    local cpu_line1
+    cpu_line1=$(echo "$stat1" | grep '^cpu ')
+    local cpu_line2
+    cpu_line2=$(echo "$stat2" | grep '^cpu ')
+
+    # The calculation is based on the change in idle and total time.
+    local user
+    user=$(echo "$cpu_line1" | awk '{print $2}')
+    local nice
+    nice=$(echo "$cpu_line1" | awk '{print $3}')
+    local system
+    system=$(echo "$cpu_line1" | awk '{print $4}')
+    local idle
+    idle=$(echo "$cpu_line1" | awk '{print $5}')
+    local iowait
+    iowait=$(echo "$cpu_line1" | awk '{print $6}')
+    local irq
+    irq=$(echo "$cpu_line1" | awk '{print $7}')
+    local softirq
+    softirq=$(echo "$cpu_line1" | awk '{print $8}')
+
+    local prev_idle
+    prev_idle=$((idle + iowait))
+    local prev_total
+    prev_total=$((user + nice + system + idle + iowait + irq + softirq))
+
+    user=$(echo "$cpu_line2" | awk '{print $2}')
+    nice=$(echo "$cpu_line2" | awk '{print $3}')
+    system=$(echo "$cpu_line2" | awk '{print $4}')
+    idle=$(echo "$cpu_line2" | awk '{print $5}')
+    iowait=$(echo "$cpu_line2" | awk '{print $6}')
+    irq=$(echo "$cpu_line2" | awk '{print $7}')
+    softirq=$(echo "$cpu_line2" | awk '{print $8}')
+
+    local total
+    total=$((user + nice + system + idle + iowait + irq + softirq))
+    local current_idle
+    current_idle=$((idle + iowait))
+    
+    local total_diff
+    total_diff=$((total - prev_total))
+    local idle_diff
+    idle_diff=$((current_idle - prev_idle))
+
+    # Using awk for floating point calculation
+    awk -v total_d="$total_diff" -v idle_d="$idle_diff" 'BEGIN { printf "%.0f", (100 * (total_d - idle_d) / total_d) }'
+}
+
+CPU_LOAD=$(get_cpu_load)
+log "Current CPU Load: $CPU_LOAD%"
+
+# 4. Decision Logic
+BIN_DIR="$PROJECT_ROOT/bin"
+
+if [ "$POWER_SOURCE" == "on-line" ]; then
+    # AC Power
+    log "System is on AC power. Higher performance is prioritized."
+    if (( CPU_LOAD > CPU_HIGH_THRESHOLD )); then
+        log "CPU load ($CPU_LOAD%) is above threshold ($CPU_HIGH_THRESHOLD%). Switching to FULL POWER."
+        "$BIN_DIR/full-power"
+    else
+        log "CPU load ($CPU_LOAD%) is normal. Switching to NORMAL mode."
+        "$BIN_DIR/normal-mode"
+    fi
+else
+    # Battery Power
+    log "System is on battery. Power saving is prioritized."
+    if (( CPU_LOAD > CPU_HIGH_THRESHOLD )); then
+        # On battery, we choose normal mode even under high load to preserve battery
+        log "CPU load ($CPU_LOAD%) is high, but on battery. Switching to NORMAL mode."
+        "$BIN_DIR/normal-mode"
+    elif (( CPU_LOAD < CPU_NORMAL_THRESHOLD )); then
+        log "CPU load ($CPU_LOAD%) is low. Switching to POWER SAVE mode."
+        "$BIN_DIR/power-save"
+    else
+        log "CPU load ($CPU_LOAD%) is moderate. Staying in/switching to NORMAL mode."
+        "$BIN_DIR/normal-mode"
+    fi
+fi
+
+log "${COLOR_GREEN}--- SMART AUTO Mode evaluation complete ---${COLOR_NC}"
+tput cnorm # Restore cursor

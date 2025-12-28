@@ -1,0 +1,84 @@
+#!/bin/bash
+#
+# full-power - Activates FULL POWER / DEV MODE
+#
+# This script configures the system for maximum performance.
+# It requires root privileges to modify system settings.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+assert_command "jq"
+assert_command "cpupower"
+assert_command "pkill"
+assert_command "system76-power"
+
+log "--- Activating FULL POWER Mode ---"
+tput civis # Hide cursor
+
+# 1. Resume any apps that were paused by power-save mode
+resume_configured_apps
+
+# 2. Apply settings from profile
+PROFILE="full_power"
+DESCRIPTION=$(jq -r ".${PROFILE}.description" "$PROFILES_CONF")
+log "Applying profile: $DESCRIPTION"
+
+S76_PROFILE=$(jq -r ".${PROFILE}.system76_profile" "$PROFILES_CONF")
+GOVERNOR=$(jq -r ".${PROFILE}.cpu_governor" "$PROFILES_CONF")
+SWAPPINESS=$(jq -r ".${PROFILE}.vm_swappiness" "$PROFILES_CONF")
+VFS_CACHE_PRESSURE=$(jq -r ".${PROFILE}.vm_vfs_cache_pressure" "$PROFILES_CONF")
+
+set_s76_profile "$S76_PROFILE"
+# set_cpu_governor "$GOVERNOR" # This is now managed by system76-power, but we can call it for good measure
+set_vm_swappiness "$SWAPPINESS"
+set_vfs_cache_pressure "$VFS_CACHE_PRESSURE"
+
+# 3. Stop non-essential services
+if [ -f "$SERVICES_CONF" ]; then
+    log "Stopping non-essential services..."
+    while IFS= read -r service; do
+        # Ignore comments and empty lines
+        if [[ -n "$service" && ! "$service" =~ ^\s*# ]]; then
+            manage_service "stop" "$service"
+        fi
+    done < "$SERVICES_CONF"
+else
+    log "${COLOR_YELLOW}Warning: services.conf not found. Skipping.${COLOR_NC}"
+fi
+
+# 3. Kill background applications
+# This part runs as the original user to avoid killing system-owned processes
+if [ -f "$APPS_CONF" ]; then
+    log "Killing background applications for user '$SUDO_USER'..."
+    while IFS= read -r app; do
+        if [[ -n "$app" && ! "$app" =~ ^\s*# ]]; then
+            log "Terminating processes matching '$app'..."
+            # Use sudo to run the command as the user who invoked the script
+            if ! sudo -u "$SUDO_USER" pkill -f "$app"; then
+                log "${COLOR_YELLOW}No processes found matching '$app'.${COLOR_NC}"
+            else
+                log "${COLOR_GREEN}Successfully terminated processes matching '$app'.${COLOR_NC}"
+            fi
+        fi
+    done < "$APPS_CONF"
+else
+    log "${COLOR_YELLOW}Warning: apps.conf not found. Skipping.${COLOR_NC}"
+fi
+
+# 4. Clear system caches
+clear_system_caches
+
+log "${COLOR_GREEN}--- FULL POWER Mode Activated Successfully ---${COLOR_NC}"
+
+# Send desktop notification
+if command -v notify-send &> /dev/null && [ -n "$SUDO_USER" ]; then
+    sudo -u "$SUDO_USER" DISPLAY=:0 notify-send -i "utilities-terminal" "System Modes" "🔥 Full Power Mode Activated"
+fi
+
+tput cnorm # Restore cursor

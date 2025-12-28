@@ -1,0 +1,72 @@
+#!/bin/bash
+#
+# menu - An interactive control panel for all system modes
+#
+
+# This function displays the menu
+show_menu() {
+    clear
+    echo "========================================="
+    echo "    💻 Angel0s System Control Panel 💻"
+    echo "========================================="
+    echo " 1) 🔥 Full Power Mode"
+    echo " 2) ⚙️ Normal Mode"
+    echo " 3) 🌱 Power Save Mode"
+    echo " 4) 🧠 Smart Auto Mode (One-Time Check)"
+    echo "-----------------------------------------"
+    echo " 5) ☠️ Hard Reset (Reboot)"
+    echo " 6) 🔌 Safe Shutdown (Power Off)"
+    echo " 7) ❌ Kill All User Processes"
+    echo "-----------------------------------------"
+    echo " q) Quit / Exit"
+    echo "========================================="
+}
+
+# Main loop
+while true; do
+    show_menu
+    read -p "Enter your choice [1-7 or q]: " choice
+
+    case $choice in
+        1)
+            echo "Activating Full Power Mode..."
+            sudo full-power
+            read -p "Press Enter to return to the menu..."
+            ;;
+        2)
+            echo "Activating Normal Mode..."
+            sudo normal-mode
+            read -p "Press Enter to return to the menu..."
+            ;;
+        3)
+            echo "Activating Power Save Mode..."
+            sudo power-save
+            read -p "Press Enter to return to the menu..."
+            ;;
+        4)
+            echo "Running Smart Auto Mode check..."
+            sudo smart-auto
+            read -p "Press Enter to return to the menu..."
+            ;;
+        5)
+            sudo hard-reset
+            # No need for "read" as the system will reboot
+            ;;
+        6)
+            sudo safe-shutdown
+            # No need for "read" as the system will shut down
+            ;;
+        7)
+            sudo kill-all
+            # No need for "read" as the session will be terminated
+            ;;
+        q|Q)
+            echo "Exiting Control Panel."
+            exit 0
+            ;;
+        *)
+            echo "Invalid choice. Please try again."
+            read -p "Press Enter to continue..."
+            ;;
+    esac
+done

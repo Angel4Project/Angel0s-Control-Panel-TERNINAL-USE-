@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/hard-reset
+#
+# Performs a safe and clean system reboot, with user confirmation.
+#
+
+# Source the utility library using a robust method to find its real path
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+assert_root
+log "--- Initiating System Reboot ---"
+
+warn "${COLOR_YELLOW}--- WARNING: System Hard Reset ---${COLOR_NC}"
+echo -e "${COLOR_RED}This will cleanly reboot the entire system.${COLOR_NC}"
+echo -e "${COLOR_YELLOW}All running applications will be closed. Unsaved work will be LOST.${COLOR_NC}"
+echo ""
+
+# Ask for confirmation
+read -r -p "Are you sure you want to reboot the system? (y/N) " response
+case "$response" in
+    [yY][eE][sS]|[yY])
+        # Countdown
+        for i in {5..1}; do
+            echo -e -n "\r${COLOR_YELLOW}Rebooting in $i seconds... (Press Ctrl+C to abort)${COLOR_NC}"
+            sleep 1
+        done
+        echo -e "\r${COLOR_RED}Rebooting now...                                       ${COLOR_NC}"
+        
+        log "Issuing 'systemctl reboot' command..."
+        if systemctl reboot; then
+            success "System reboot initiated."
+        else
+            error "Failed to initiate reboot. The system might be in a non-rebootable state." 1
+        fi
+        ;;
+    *)
+        log "Reboot cancelled by user."
+        success "System reboot aborted."
+        exit 0
+        ;;
+esac

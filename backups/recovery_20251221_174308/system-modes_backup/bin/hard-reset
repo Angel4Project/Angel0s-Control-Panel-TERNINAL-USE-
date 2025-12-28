@@ -1,0 +1,38 @@
+#!/bin/bash
+#
+# hard-reset - Performs a safe and clean system reboot
+#
+# This script ensures data is synced to disk and then issues a
+# clean reboot command via systemd.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+
+log "${COLOR_YELLOW}--- WARNING: System Hard Reset ---${COLOR_NC}"
+echo -e "${COLOR_RED}This will cleanly reboot the entire system.${COLOR_NC}"
+echo -e "${COLOR_YELLOW}All running applications will be closed.${COLOR_NC}"
+echo ""
+
+# Countdown
+for i in {5..1}; do
+    echo -e -n "\r${COLOR_YELLOW}Rebooting in $i seconds... (Press Ctrl+C to abort)${COLOR_NC}"
+    sleep 1
+done
+echo -e "\r${COLOR_RED}Rebooting now...                                       ${COLOR_NC}"
+
+# The command
+# systemctl reboot already handles syncing and clean shutdown.
+log "Issuing 'systemctl reboot' command..."
+if ! systemctl reboot; then
+    log "${COLOR_RED}Error: Failed to initiate reboot. The system might be in a non-rebootable state.${COLOR_NC}"
+    exit 1
+fi
+
+# This message might not be seen, but it will be logged.
+log "${COLOR_GREEN}--- System reboot initiated ---${COLOR_NC}"

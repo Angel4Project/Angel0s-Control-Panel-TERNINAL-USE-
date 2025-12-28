@@ -1,0 +1,36 @@
+# Core Dependencies for Angelos AI Control System
+
+# APT_PACKAGES: List of packages to install via apt (for Debian/Ubuntu/Pop!_OS)
+# Ensure these are separated by spaces.
+apt:
+jq
+cpufrequtils
+acpi
+libnotify-bin
+lm-sensors
+xdotool
+xprintidle
+python3-pip # Install pip for Python 3
+
+# PACMAN_PACKAGES: List of packages to install via pacman (for Arch-based systems)
+# Ensure these are separated by spaces.
+pacman:
+jq
+cpupower
+acpi
+libnotify
+lm_sensors
+xorg-xdotool
+xorg-xprop # xprop might be needed for some active window detection scenarios
+xprintidle
+python-pip # Install pip for Python
+
+# PIP_PACKAGES: List of Python packages to install via pip
+# Ensure these are separated by spaces.
+pip:
+google-generativeai
+openai
+anthropic
+ollama
+huggingface_hub
+requests # For NVIDIA NIM and potentially other HTTP-based APIs

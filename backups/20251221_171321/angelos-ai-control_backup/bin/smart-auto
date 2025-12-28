@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/smart-auto
+#
+# Intelligently switches between power modes based on
+# system load, battery state, and thermal conditions.
+#
+
+# Source the utility library using a robust method to find its real path
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+assert_root
+log "--- Activating SMART AUTO Mode ---"
+
+# --- 1. Load Configuration ---
+# Machine-specific settings for thresholds and tool availability
+MACHINE_TUNING=$(jq -r '.' "$MACHINE_CONF")
+
+# Auto-mode thresholds
+CPU_HIGH_THRESHOLD=$(grep "CPU_HIGH_THRESHOLD" "$AUTO_MODE_CONF" | cut -d'=' -f2)
+CPU_NORMAL_THRESHOLD=$(grep "CPU_NORMAL_THRESHOLD" "$AUTO_MODE_CONF" | cut -d'=' -f2)
+THERMAL_HIGH_THRESHOLD=$(echo "$MACHINE_TUNING" | jq -r '.performance_tuning.thermal_high_threshold')
+IDLE_TIME_THRESHOLD=$(grep "IDLE_TIME_THRESHOLD" "$AUTO_MODE_CONF" | cut -d'=' -f2)
+
+HAS_ACPI=$(echo "$MACHINE_TUNING" | jq -r '.tool_availability.has_acpi')
+XPRINTIDLE_ENABLED=$(echo "$MACHINE_TUNING" | jq -r '.ai_features.xprintidle_enabled')
+
+# --- 2. Thermal Emergency Check ---
+CPU_TEMP=$(get_cpu_temp)
+if (( CPU_TEMP > THERMAL_HIGH_THRESHOLD )); then
+    error "Thermal Emergency: CPU temperature (${CPU_TEMP}°C) is above threshold (${THERMAL_HIGH_THRESHOLD}°C). Forcing NORMAL mode to cool down."
+    # Direct call to normal-mode to ensure immediate cooling
+    "$PROJECT_ROOT/bin/normal-mode"
+    success "SMART AUTO Mode completed (forced Normal due to thermals)."
+    exit 0
+fi
+
+# --- 3. Idle Detection (if enabled and supported) ---
+if [ "$XPRINTIDLE_ENABLED" = "true" ] && [ -n "$IDLE_TIME_THRESHOLD" ] && is_command_available "xprintidle"; then
+    IDLE_MS=$(xprintidle)
+    if (( IDLE_MS > (IDLE_TIME_THRESHOLD * 1000) )); then # Convert s to ms
+        warn "System is idle for $((IDLE_MS / 1000)) seconds. Switching to POWER SAVE mode."
+        "$PROJECT_ROOT/bin/power-save"
+        success "SMART AUTO Mode completed (Power Save due to idle)."
+        exit 0
+    fi
+fi
+
+# --- 4. Power Source Check ---
+POWER_SOURCE="on-line" # Default if ACPI not available
+if [ "$HAS_ACPI" = "true" ]; then
+    POWER_SOURCE=$(acpi -a | cut -d' ' -f3 | cut -d- -f1)
+fi
+log "Power source detected: $POWER_SOURCE"
+
+# --- 5. Get CPU Load ---
+CPU_LOAD=$(get_cpu_load) # This function includes a 1-second sleep
+log "Current CPU Load: $CPU_LOAD%"
+
+# --- 6. Decision Logic ---
+if [ "$POWER_SOURCE" == "on-line" ]; then
+    # AC Power - prioritize performance
+    if (( CPU_LOAD > CPU_HIGH_THRESHOLD )); then
+        log "CPU load ($CPU_LOAD%) is above threshold ($CPU_HIGH_THRESHOLD%) on AC. Switching to FULL POWER."
+        "$PROJECT_ROOT/bin/full-power"
+    else
+        log "CPU load ($CPU_LOAD%) is normal on AC. Switching to NORMAL mode."
+        "$PROJECT_ROOT/bin/normal-mode"
+    fi
+else
+    # Battery Power - prioritize power saving
+    if (( CPU_LOAD < CPU_NORMAL_THRESHOLD )); then
+        log "CPU load ($CPU_LOAD%) is low on Battery. Switching to POWER SAVE mode."
+        "$PROJECT_ROOT/bin/power-save"
+    else
+        log "CPU load ($CPU_LOAD%) is moderate/high on Battery. Switching to NORMAL mode to balance performance and battery."
+        "$PROJECT_ROOT/bin/normal-mode"
+    fi
+fi
+
+success "--- SMART AUTO Mode evaluation complete ---"

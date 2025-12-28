@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/ai-assist
+#
+# CLI entry point for the Angelos AI Assistant (Python script).
+#
+
+# Source the utility library for core functions (e.g., error handling, logging)
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+log "--- Launching AI Assistant ---"
+
+# Ensure Python 3 is available
+assert_command "python3" "Python 3 is required to run the AI assistant." 1
+
+# Ensure the Gemini API key is set
+# The Python script looks for GEMINI_API_KEY env var or config/gemini_api_key.json
+# We'll just launch it, and the Python script will handle key validation.
+# A future enhancement could be to prompt for the key here if not found.
+
+# Determine path to the Python assistant script
+PYTHON_ASSISTANT_SCRIPT="$PROJECT_ROOT/ai/assistant.py"
+
+if [ ! -f "$PYTHON_ASSISTANT_SCRIPT" ]; then
+    error "AI Assistant script not found at '$PYTHON_ASSISTANT_SCRIPT'. Aborting." 1
+fi
+
+# Pass any arguments directly to the Python script
+exec python3 "$PYTHON_ASSISTANT_SCRIPT" "$@"
+
+# If exec fails, this error will be printed
+error "Failed to launch AI Assistant." 1

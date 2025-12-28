@@ -1,0 +1,48 @@
+#!/bin/bash
+#
+# power-save - Activates POWER SAVE MODE
+#
+# This script configures the system for maximum power efficiency.
+# It requires root privileges to modify system settings.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+assert_command "jq"
+assert_command "cpupower"
+assert_command "system76-power"
+
+log "--- Activating POWER SAVE Mode ---"
+tput civis # Hide cursor
+
+# 1. Apply settings from profile
+PROFILE="power_save"
+DESCRIPTION=$(jq -r ".${PROFILE}.description" "$PROFILES_CONF")
+log "Applying profile: $DESCRIPTION"
+
+S76_PROFILE=$(jq -r ".${PROFILE}.system76_profile" "$PROFILES_CONF")
+GOVERNOR=$(jq -r ".${PROFILE}.cpu_governor" "$PROFILES_CONF")
+SWAPPINESS=$(jq -r ".${PROFILE}.vm_swappiness" "$PROFILES_CONF")
+VFS_CACHE_PRESSURE=$(jq -r ".${PROFILE}.vm_vfs_cache_pressure" "$PROFILES_CONF")
+
+set_s76_profile "$S76_PROFILE"
+# set_cpu_governor "$GOVERNOR" # Managed by system76-power
+set_vm_swappiness "$SWAPPINESS"
+set_vfs_cache_pressure "$VFS_CACHE_PRESSURE"
+
+# 2. Pause heavy applications
+pause_configured_apps
+
+log "${COLOR_GREEN}--- POWER SAVE Mode Activated Successfully ---${COLOR_NC}"
+
+# Send desktop notification
+if command -v notify-send &> /dev/null && [ -n "$SUDO_USER" ]; then
+    sudo -u "$SUDO_USER" DISPLAY=:0 notify-send -i "battery" "System Modes" "🌱 Power Save Mode Activated"
+fi
+
+tput cnorm # Restore cursor

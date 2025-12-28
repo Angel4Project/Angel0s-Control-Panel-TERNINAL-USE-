@@ -1,0 +1,44 @@
+#!/bin/bash
+#
+# kill-all - Kills all user processes
+#
+# This script is a powerful tool to immediately terminate all processes
+# running under the user's account. It's an emergency cleanup utility.
+#
+
+# Source the common functions and variables
+COMMON_SCRIPT_PATH="$(dirname "$0")/_common.sh"
+# shellcheck source=_common.sh
+source "$COMMON_SCRIPT_PATH"
+
+# --- Main Script ---
+assert_root
+
+# Check if we have a user to target
+if [ -z "$SUDO_USER" ]; then
+    log "${COLOR_RED}Error: Cannot determine the user to target. Please run with 'sudo'.${COLOR_NC}"
+    exit 1
+fi
+
+log "${COLOR_YELLOW}--- WARNING: Emergency Process Cleanup ---${COLOR_NC}"
+echo -e "${COLOR_YELLOW}This will terminate ALL processes for user '$SUDO_USER'.${COLOR_NC}"
+echo -e "${COLOR_YELLOW}This includes your desktop environment, applications, and any running tasks.${COLOR_NC}"
+echo -e "${COLOR_RED}Your session will be terminated. Unsaved work will be LOST.${COLOR_NC}"
+echo ""
+
+# Countdown
+for i in {5..1}; do
+    echo -e -n "\r${COLOR_YELLOW}Proceeding in $i seconds... (Press Ctrl+C to abort)${COLOR_NC}"
+    sleep 1
+done
+echo -e "\r${COLOR_RED}Proceeding now...                                        ${COLOR_NC}"
+
+# The command
+log "Executing 'loginctl kill-user $SUDO_USER'цій..."
+if ! loginctl kill-user "$SUDO_USER"; then
+    log "${COLOR_RED}Error: Failed to kill user session. The session may already be closing.${COLOR_NC}"
+    exit 1
+fi
+
+# This message might not be seen if the terminal itself is killed, but it will be logged.
+log "${COLOR_GREEN}--- User processes for '$SUDO_USER' terminated successfully ---${COLOR_NC}"

@@ -1,0 +1,32 @@
+{
+  "full_power": {
+    "description": "🔥 Full Power / Dev Mode",
+    "s76_profile": "performance",
+    "ppd_profile": "performance",
+    "cpu_governor": "performance",
+    "io_scheduler": "mq-deadline",
+    "vm_swappiness": "15",
+    "vm_vfs_cache_pressure": "50",
+    "turbo_boost_control": "on"
+  },
+  "normal": {
+    "description": "⚙️ Normal Mode",
+    "s76_profile": "balanced",
+    "ppd_profile": "balanced",
+    "cpu_governor": "schedutil",
+    "io_scheduler": "mq-deadline",
+    "vm_swappiness": "60",
+    "vm_vfs_cache_pressure": "100",
+    "turbo_boost_control": "on"
+  },
+  "power_save": {
+    "description": "🌱 Power Save Mode",
+    "s76_profile": "battery",
+    "ppd_profile": "power-saver",
+    "cpu_governor": "powersave",
+    "io_scheduler": "mq-deadline",
+    "vm_swappiness": "100",
+    "vm_vfs_cache_pressure": "150",
+    "turbo_boost_control": "off"
+  }
+}

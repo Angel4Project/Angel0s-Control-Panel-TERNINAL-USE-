@@ -1,0 +1,73 @@
+#!/bin/bash
+#
+# angelos-ai-control/bin/normal-mode
+#
+# Restores the system to a balanced, default configuration.
+# It leverages machine-specific settings for optimal hardware adaptation.
+#
+
+# Source the utility library using a robust method to find its real path
+# shellcheck source=../../lib/load_lib.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/load_lib.sh"
+
+assert_root
+log "--- Activating NORMAL Mode ---"
+
+# --- 1. Load Configuration ---
+# Load general power profiles and machine-specific tuning
+NORMAL_PROFILE=$(jq -r '.normal' "$PROFILES_CONF")
+MACHINE_TUNING=$(jq -r '.' "$MACHINE_CONF")
+
+# Extract profile settings
+S76_PROFILE=$(echo "$NORMAL_PROFILE" | jq -r '.s76_profile // "balanced"')
+PPD_PROFILE=$(echo "$NORMAL_PROFILE" | jq -r '.ppd_profile // "balanced"')
+CPU_GOVERNOR=$(echo "$NORMAL_PROFILE" | jq -r '.cpu_governor // "schedutil"')
+IO_SCHEDULER=$(echo "$NORMAL_PROFILE" | jq -r '.io_scheduler // "mq-deadline"')
+VM_SWAPPINESS=$(echo "$NORMAL_PROFILE" | jq -r '.vm_swappiness // "60"')
+VFS_CACHE_PRESSURE=$(echo "$NORMAL_PROFILE" | jq -r '.vm_vfs_cache_pressure // "100"')
+TURBO_BOOST_CONTROL=$(echo "$NORMAL_PROFILE" | jq -r '.turbo_boost_control // "on"')
+
+# Extract machine-specific overrides/paths
+HAS_S76_POWER=$(echo "$MACHINE_TUNING" | jq -r '.tool_availability.has_system76_power')
+HAS_PPD=$(echo "$MACHINE_TUNING" | jq -r '.tool_availability.has_power_profiles_daemon')
+CPU_TURBO_BOOST_PATH=$(echo "$MACHINE_TUNING" | jq -r '.performance_tuning.cpu_turbo_boost_control_path')
+
+# --- 2. Resume any paused applications ---
+manage_processes_by_conf "resume" "$APPS_PAUSE_CONF"
+
+# --- 3. Apply Balanced Tuning ---
+# Prioritize System76 Power or Power Profiles Daemon if available
+if [ "$HAS_S76_POWER" = "true" ]; then
+    set_s76_profile "$S76_PROFILE"
+elif [ "$HAS_PPD" = "true" ]; then
+    log "Setting Power Profiles Daemon profile to '$PPD_PROFILE'..."
+    if ! powerprofilesctl set "$PPD_PROFILE"; then
+        warn "Failed to set Power Profiles Daemon profile. Falling back to generic CPU governor."
+        set_cpu_governor "$CPU_GOVERNOR"
+    else
+        success "Power Profiles Daemon profile is now '$PPD_PROFILE'."
+    fi
+else
+    # Fallback to generic CPU governor control
+    set_cpu_governor "$CPU_GOVERNOR"
+fi
+
+set_io_scheduler "$IO_SCHEDULER"
+set_vm_swappiness "$VM_SWAPPINESS"
+set_vfs_cache_pressure "$VFS_CACHE_PRESSURE"
+
+# CPU Turbo Boost Control (Intel specific)
+if [ -f "$CPU_TURBO_BOOST_PATH" ]; then
+    if [ "$TURBO_BOOST_CONTROL" = "off" ]; then
+        log "Disabling CPU Turbo Boost."
+        echo 1 > "$CPU_TURBO_BOOST_PATH" || warn "Failed to disable CPU Turbo Boost."
+    else
+        log "Enabling CPU Turbo Boost."
+        echo 0 > "$CPU_TURBO_BOOST_PATH" || warn "Failed to enable CPU Turbo Boost."
+    fi
+else
+    log "CPU Turbo Boost control path not found or not applicable."
+fi
+
+success "--- NORMAL Mode Activated Successfully ---"
+# send_notification "System Modes" "⚙️ Normal Mode Activated" "preferences-system" # Handled by menu script
